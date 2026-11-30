@@ -1,0 +1,79 @@
+---
+title: "Graduate School Admissions"
+author: "Josephine Lupatu"
+date: "2026-11-30"
+output: html_document
+---
+## Load Data
+
+```{r}
+library(tidyverse)
+
+admissions <- read_csv("../../Data/GradSchool_Admissions.csv")
+
+glimpse(admissions)
+```
+## Data Cleaning
+
+I checked for missing values and converted rank into a categorical variable because it represents institution rankings.
+
+```{r}
+# Check for missing values
+colSums(is.na(admissions))
+
+# Remove missing values
+admissions <- drop_na(admissions)
+
+# Convert rank to a categorical variable
+admissions$rank <- factor(admissions$rank)
+```
+## Exploratory Data Analysis
+
+These plots explore the relationships between graduate school admission and GRE, GPA, and institution rank.
+
+```{r}
+# GRE and admission
+ggplot(admissions, aes(x = factor(admit), y = gre)) +
+  geom_boxplot()
+
+# GPA and admission
+ggplot(admissions, aes(x = factor(admit), y = gpa)) +
+  geom_boxplot()
+
+# Institution rank and admission
+ggplot(admissions, aes(x = rank, fill = factor(admit))) +
+  geom_bar(position = "fill")
+```
+The plots show that admitted applicants usually have higher GRE scores and GPAs 
+than applicants who were not admitted.
+Applicants from rank 1 institutions also have the highest admission rate, while applicants from rank 4 institutions have the lowest admission rate.
+## Model Building
+
+I used logistic regression because admit is a binary variable.
+
+```{r}
+mod1 <- glm(admit ~ gre + gpa, data = admissions, family = binomial)
+
+mod2 <- glm(admit ~ rank, data = admissions, family = binomial)
+
+mod3 <- glm(admit ~ gre + gpa + rank, data = admissions, family = binomial)
+```
+## Model Evaluation and Selection
+
+I used AIC to compare the three models and determine which model best explains graduate school admission.
+
+```{r}
+AIC(mod1, mod2, mod3)
+```
+I selected Model 3 as the best model because it had the lowest AIC of 470.5175.
+
+## Model Interpretation
+
+```{r}
+summary(mod3)
+```
+## Conclusion
+
+Model 3 was the best model because it had the lowest AIC.
+GRE, GPA, and institution rank were also all significant predictors of graduate school admission. Applicants with higher GRE scores and GPAs were more likely
+to be admitted and applicants from rank 1 institutions were more likely to be admitted than applicants from lower-ranked institutions.
