@@ -1,0 +1,11 @@
+#Question 1 : No none of the predicted response values are scientifically meaningless since all my predicted growth rates are positive. Although the predictions outside the original data range could be a bit unreliable 
+
+#question 2 : Yes Nitrogen has a nonlinear relationship with Growth Rate. The growth appears to increase at moderate nitrogen levels and decreases at higher levels. Polynomial regression can be used to model this type of relationship
+
+# https://www.statology.org/plot-polynomial-regression-in-r/
+
+#question 3 :
+
+nonlinear <- read_csv("../../Data/non_linear_relationship.csv")
+
+mod <- lm(response ~ exp(predictor), data = nonlinear)
