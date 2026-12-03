@@ -1,0 +1,108 @@
+---
+title: "The Genetic Secrets of Immortality"
+author: "Josephine Lupatu"
+date: "2026-12-03"
+output: html_document
+---
+Introduction
+The immortal jellyfish (Turritopsis dohrnii) is known for its ability to reverse its life cycle. This project examines the expression of genes involved in DNA repair and telomere maintenance during regeneration and explores their relevance to human aging.
+
+Importing Data
+
+Loading Libraries
+The tidyverse library is used to clean, organize, and visualize the data, while readxl allows Excel files to be imported into R.
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(readxl)
+```
+
+The dataset was obtained from a study examining regeneration in the immortal jellyfish. The read_excel() function imports supplementary Table S9, while skip = 3 skips the first three rows to reach the column headings.
+
+```{r import_data, include=FALSE}
+jellyfish <- read_excel(
+  "dsac047_suppl_supplementary_table_s1-s9.xlsx",
+  sheet = "S9",
+  skip = 3
+)
+```
+
+Cleaning Data
+
+The rename() function assigns clearer names to the gene and protein identifier columns. The select() and matches() functions retain relevant gene information and expression measurements across different time points.
+
+```{r clean_data, include=FALSE}
+jellyfish_clean <- jellyfish %>%
+  rename(Gene_ID = ...1, Protein_ID = Subject) %>%
+  select(Gene_ID, Protein_ID, 5, 6,
+         matches("^[0-9]+h-"))
+```
+Selecting Genes
+
+The filter() and str_detect() functions identify candidate genes based on their protein annotations. Four genes were selected because of their involvement in biological processes associated with human aging
+
+```{r aging_genes, include=FALSE}
+aging_genes <- jellyfish_clean %>%
+  filter(str_detect(Protein_ID,
+    "Protection of telomeres protein 1|Regulator of telomere elongation|XRCC1|subunit XPD"))
+```
+Labeling Genes
+
+The filter() function removes an unwanted XRCC1-related annotation, while mutate() and case_when() assign simplified gene names to make the data easier to interpret.
+
+```{r label_genes, include=FALSE}
+aging_genes <- aging_genes %>%
+  filter(!str_detect(Protein_ID, "XRCC1_N")) %>%
+  mutate(Gene = case_when(
+    str_detect(Protein_ID, "XRCC1") ~ "XRCC1",
+    str_detect(Protein_ID, "Regulator of telomere") ~ "RTEL1",
+    str_detect(Protein_ID, "Protection of telomeres") ~ "POT1",
+    str_detect(Protein_ID, "subunit XPD") ~ "ERCC2"
+  ))
+```
+Restructuring Data
+
+The pivot_longer() function converts the dataset from wide to long format, organizing sample names and gene expression measurements into separate columns for easier analysis.
+```{r reshape_data, include=FALSE}
+aging_long <- aging_genes %>%
+  pivot_longer(
+    cols = matches("^[0-9]+h-"),
+    names_to = "Sample",
+    values_to = "TPM"
+  )
+```
+Extracting Sampling Times
+The str_extract() function extracts the sampling time from each sample name, while as.numeric() converts it into a numerical value.
+
+```{r extract_time, include=FALSE}
+aging_long <- aging_long %>%
+  mutate(Time = as.numeric(str_extract(Sample, "[0-9]+")))
+```
+Visualizing Gene Expression
+
+The ggplot() function visualizes gene expression over time. Individual measurements are displayed using geom_point(), average expression using stat_summary(), and separate graphs for each gene entry using facet_wrap().
+
+Measurements at 51 hours are excluded because they represent distinct sample categories.
+
+```{r expression_plot, echo=FALSE, fig.width=9, fig.height=6}
+aging_long %>%
+  filter(Time != 51) %>%
+  ggplot(aes(x = Time, y = TPM)) +
+  geom_point(alpha = 0.5) +
+  stat_summary(fun = mean, geom = "line",
+               color = "steelblue") +
+  facet_wrap(~ Gene + Gene_ID, scales = "free_y",
+             ncol = 2) +
+  labs(
+    title = "Gene Expression During Regeneration",
+    x = "Time (hours)",
+    y = "Gene Expression (TPM)"
+  ) +
+  theme_bw()
+```
+POT1 and ERCC2 show noticeable increases in expression around six hours, while RTEL1 remains expressed throughout the observed regeneration period. The two XRCC1 entries exhibit different expression patterns.
+
+DNA damage and telomere dysfunction are associated with human aging and declining regenerative capacity. Comparing the expression of these genes during jellyfish regeneration with their documented functions in humans may provide insight into shared mechanisms of cellular repair, regeneration, and aging.
+
+For my final project, I plan to find a human gene expression dataset that examines tissue regeneration and repair. I will compare the expression patterns of the same genes in humans and jellyfish to identify similarities and differences and explore how these may relate to human aging.
+
