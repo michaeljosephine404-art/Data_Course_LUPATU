@@ -1,0 +1,9 @@
+My final project will examine gene expression in the immortal jellyfish 
+(Turritopsis dohrnii) during its life cycle reversal. I will focus on genes 
+associated with DNA repair and telomere maintenance to better understand their
+potential roles in regeneration and then compare them to gene aging in humans
+I will use gene expression data from a published study examining regeneration 
+in the immortal jellyfish. The dataset contains gene identifiers,
+protein descriptions, and gene expression measurements at different 
+time points during regeneration. I will compare expression levels across these
+time points to identify changes in aging-related genes in the jellyfish
