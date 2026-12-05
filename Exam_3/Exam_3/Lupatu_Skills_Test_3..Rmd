@@ -1,0 +1,147 @@
+---
+title: "Skills Test 3."
+author: "Josephine Lupatu"
+date: "2026-12-05"
+output: html_document
+---
+## Question 1: Faculty Salaries
+#loads packages
+
+```{r}
+library(tidyverse)
+library(broom)
+```
+
+### Loading the Data
+
+```{r}
+# Imports the faculty salary dataset
+faculty <- read_csv("FacultySalaries_1995.csv")
+## Views the first six rows to understand the data structure
+head(faculty)
+```
+### Examining the Data
+
+```{r}
+# Displays column names to identify the salary variables
+names(faculty)
+```
+### Cleaning the Data
+
+```{r}
+# Selects the columns needed for the analysis
+faculty_clean <- faculty %>%
+  select(State, Tier, AvgAssistProfSalary,
+         AvgAssocProfSalary, AvgFullProfSalary) %>%
+  
+  # Combines the three salary columns into Rank and Salary
+  pivot_longer(
+    cols = AvgAssistProfSalary:AvgFullProfSalary,
+    names_to = "Rank",
+    values_to = "Salary",
+    names_prefix = "Avg"
+  ) %>%
+  
+  # Removes ProfSalary from the rank names
+  mutate(Rank = str_remove(Rank, "ProfSalary")) %>%
+  
+  # Removes missing values
+  drop_na()
+
+# Views the cleaned data
+head(faculty_clean)
+```
+### Faculty Salary Boxplot
+
+```{r}
+# Select only the three tiers 
+faculty_clean %>%
+  filter(Tier %in% c("I", "IIA", "IIB")) %>%
+  
+# Assign Rank to the x-axis, Salary to the y-axis, and colors by Rank
+  ggplot(aes(x = Rank, y = Salary, fill = Rank)) +
+  
+# Create boxplots to compare salary distributions
+  geom_boxplot() +
+  
+ # Separate the university tiers into three panels in one row
+  facet_wrap(~Tier, nrow = 1) +
+  
+# Give the graph a clean background
+  theme_minimal() +
+  
+# Rotate the x-axis labels for better readability
+  theme(axis.text.x = element_text(angle = 60, hjust = 1))
+```
+
+## Question 2: ANOVA Model
+
+```{r}
+# Building an ANOVA model to test the influence of State, Tier, and Rank on Salary
+faculty_model <- aov(Salary ~ State + Tier + Rank, data = faculty_clean)
+
+# Display the ANOVA model results
+summary(faculty_model)
+```
+#The ANOVA results show that State, Tier, and Rank all have a statistically significant relationship with faculty salary, this is because all three p-values are below 0.05.
+
+## Question 3: Juniper Oils Data
+```{r}
+# Imports the Juniper Oils dataset
+juniper <- read_csv("Juniper_Oils.csv")
+
+# Examines the first six rows
+head(juniper)
+
+# Displays column names to identify the chemical compounds
+names(juniper)
+```
+### Tidying the Data
+
+```{r}
+# I Used names() to identify the positions of the chemical columns
+#The Columns 11 through 33 contain all 23 chemicals, so I used column positions instead of individual names to make the code shorter
+
+# Selects the columns needed for the analysis
+juniper_clean <- juniper %>%
+  select(YearsSinceBurn, 11:33) %>%
+  
+  # Combines chemical columns into ChemicalID and Concentration
+  pivot_longer(
+    cols = -YearsSinceBurn,
+    names_to = "ChemicalID",
+    values_to = "Concentration"
+  ) %>%
+  
+  # Removes missing values
+  drop_na()
+
+# Views the cleaned data
+head(juniper_clean)
+```
+## Question 4: Chemical Concentration Graph
+
+```{r, fig.width=12, fig.height=8}
+# Assigns YearsSinceBurn to the x-axis and Concentration to the y-axis
+ggplot(juniper_clean, aes(x = YearsSinceBurn, y = Concentration)) +
+  
+  # Creates smooth trend lines with confidence intervals
+  geom_smooth(method = "loess") +
+  
+  # Creates a separate graph for each chemical with independent y-axis scales
+  facet_wrap(~ChemicalID, scales = "free_y", ncol = 5) +
+  
+  # Gives the graph a clean background
+  theme_minimal()
+```
+## Question 5: Generalized Linear Model
+
+```{r}
+# Builds a GLM to examine how YearsSinceBurn affects chemical concentrations
+juniper_model <- glm(Concentration ~ ChemicalID * YearsSinceBurn,
+                     data = juniper_clean)
+# Keep statistically significant model terms and simplify their names
+tidy(juniper_model) %>%
+  filter(p.value < 0.05) %>%
+  mutate(term = str_remove(term, "ChemicalID"))
+```
