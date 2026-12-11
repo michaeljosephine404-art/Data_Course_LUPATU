@@ -1,0 +1,339 @@
+---
+title: "The Genetic Secrets of Immortality"
+author: "Josephine Lupatu"
+date: "2026-12-10"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+---
+## Project Aim
+
+The aim of this project is to compare the expression of genes involved in DNA repair and telomere maintenance during regeneration in the immortal jellyfish (Turritopsis dohrnii) and the expression of genes durng  wound healing in humans.
+
+## Background Information
+
+The immortal jellyfish is known for its ability to reverse its life cycle and return to an earlier developmental stage. research shows that genes involved in DNA repair, telomere maintenance, and cellular regeneration play an important role in this process (Pascual-Torner et al., 2022).DNA repair helps maintain the integrity of genetic information, while telomeres protect the ends of chromosomes in the jellyfish. Similarly the same processes occur in human genes aiding in cellular regeneration and affecting the aging process  (López-Otín et al., 2023).
+
+## Project Importance
+
+Since DNA repair and telomere maintenance occur in both humans and jellyfish,  I wanted to explore whether the genes involved are expressed differently during tissue repair. Understanding these similarities and differences could help us better understand the regenerative abilities of the immortal jellyfish and how they may relate to human aging.
+The findings from this comparison could contribute to future research on how the regenerative abilities of the immortal jellyfish could be used to develop ways of slowing or potentially reversing certain aspects of human aging.
+
+## Jellyfish Gene Expression Analysis
+
+### Data Source
+
+The jellyfish dataset was obtained from the supplementary Table S9 of a study conducted by Hasegawa et al. (2023). The dataset contains gene expression levels measured at different time points during regeneration. I chose this dataset because it allows me to examine how the expression of genes involved in DNA repair and telomere maintenance changes over time.
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(readxl)
+```
+```{r import_data, include=FALSE}
+jellyfish <- read_excel(
+  "dsac047_suppl_supplementary_table_s1-s9.xlsx",
+  sheet = "S9",
+  skip = 3
+)
+```
+The table below shows a preview of the original dataset.
+
+```{r preview_data, echo=FALSE}
+knitr::kable(head(jellyfish[, 1:6]))
+```
+
+### Cleaning Data
+
+Since the original dataset contains information that is not relevant to my research, I cleaned the data by retaining the gene identifiers, protein annotations, and gene expression measurements across different time points. I also renamed some of the columns to make the data easier to work with.
+
+```{r clean_data, include=FALSE}
+jellyfish_clean <- jellyfish %>%
+  rename(Gene_ID = ...1, Protein_ID = Subject) %>%
+  select(Gene_ID, Protein_ID, 5, 6,
+         matches("^[0-9]+h-"))
+```
+
+### Selecting Genes
+
+While doing my background research, I decided to focus specifically on genes involved in DNA repair and telomere maintenance because previous research identified these processes as potentially involved in jellyfish rejuvenation (Pascual-Torner et al., 2022). Using the protein descriptions provided in supplementary Table S9, I identified four candidate genes: POT1 and RTEL1, which are associated with telomere maintenance, and XRCC1 and ERCC2, which are associated with DNA repair.
+
+```{r aging_genes, include=FALSE}
+aging_genes <- jellyfish_clean %>%
+  filter(str_detect(Protein_ID,
+    "Protection of telomeres protein 1|Regulator of telomere elongation|XRCC1|subunit XPD"))
+```
+
+### Labeling Genes
+
+To make the data easier to work with and interpret, I assigned shorter gene names (POT1, RTEL1, XRCC1, and ERCC2) based on their original protein descriptions.
+```{r label_genes, include=FALSE}
+aging_genes <- aging_genes %>%
+  filter(!str_detect(Protein_ID, "XRCC1_N")) %>%
+  mutate(Gene = case_when(
+    str_detect(Protein_ID, "XRCC1") ~ "XRCC1",
+    str_detect(Protein_ID, "Regulator of telomere") ~ "RTEL1",
+    str_detect(Protein_ID, "Protection of telomeres") ~ "POT1",
+    str_detect(Protein_ID, "subunit XPD") ~ "ERCC2"
+  ))
+```
+
+### Restructuring Data
+
+To make it easier to compare gene expression across different time points, I converted the dataset from a wide format to a long format. This allows each gene expression measurement to be represented in its own row.
+
+```{r reshape_data, include=FALSE}
+aging_long <- aging_genes %>%
+  pivot_longer(
+    cols = matches("^[0-9]+h-"),
+    names_to = "Sample",
+    values_to = "TPM"
+  )
+```
+
+### Extracting Sampling Times
+
+I then extracted the sampling times from the sample names and converted them into numerical values representing hours. This makes it possible to visualize and analyze changes in gene expression over time.
+
+```{r extract_time, include=FALSE}
+aging_long <- aging_long %>%
+  mutate(Time = as.numeric(str_extract(Sample, "[0-9]+")))
+```
+```{r preview_cleaned, echo=FALSE}
+knitr::kable(head(aging_long %>% select(Gene, Gene_ID, Time, TPM)))
+```
+
+### Visualizing Gene Expression
+
+To better understand how gene expression changes during jellyfish regeneration, I created a graph showing the expression levels of each selected gene over time. The points represent individual measurements, while the blue lines represent the average expression at each time point.
+
+The 51-hour samples were excluded because they were divided into different sample categories, making them less directly comparable to the earlier time points.
+```{r expression_plot, echo=FALSE, fig.width=10, fig.height=12}
+aging_long %>%
+  filter(Time != 51) %>%
+  ggplot(aes(x = Time, y = TPM)) +
+  geom_point(alpha = 0.5) +
+  stat_summary(fun = mean, geom = "line",
+               color = "steelblue") +
+  facet_wrap(~Gene + Gene_ID, scales = "free", ncol = 2) +
+  scale_x_continuous(breaks = c(0, 3, 6, 9, 16, 20, 24, 33)) +
+  labs(
+    title = "Gene Expression During Jellyfish Regeneration",
+    subtitle = "Points represent individual samples; lines represent mean expression",
+    x = "Time After Tissue Injury (Hours)",
+    y = "Gene Expression (Transcripts per Million)"
+  ) +
+  theme_bw() +
+  theme(panel.spacing = unit(2, "cm"))
+```
+
+### Statistical Analysis
+
+I used the Kruskal-Wallis test to determine whether gene expression differed across regeneration time points. The Benjamini-Hochberg method was used to adjust for multiple testing (R Documentation, n.d.).
+
+```{r statistical_analysis, echo=FALSE}
+aging_long %>%
+  filter(Time != 51) %>%
+  group_by(Gene, Gene_ID) %>%
+  summarise(
+    p_value = kruskal.test(TPM ~ factor(Time))$p.value,
+    .groups = "drop"
+  ) %>%
+  mutate(adjusted_p = p.adjust(p_value, method = "BH")) %>%
+  knitr::kable(digits = 4)
+```
+
+### Results
+
+ERCC2 showed the strongest evidence of changes in gene expression, with its highest average expression occurring at six hours. However, after adjusting the p-values for multiple testing, none of the selected genes showed statistically significant differences across regeneration time points.
+
+## Statistical Modeling
+
+Since ERCC2 showed the strongest evidence of changes in expression, I used a linear model to further examine the relationship between regeneration time and ERCC2 expression.
+```{r linear_model, echo=FALSE}
+ercc2 <- aging_long %>%
+  filter(Gene == "ERCC2", Time != 51)
+
+model <- lm(TPM ~ factor(Time), data = ercc2)
+
+summary(model)
+```
+The model showed that sampling time explained about 56.3% of the variation in ERCC2 expression. The p-value was 0.0102, and the largest increase in expression occurred at six hours. However, more analysis would be needed to confirm these results since ERCC2 was selected based on the previous test and the model assumptions were not checked.
+
+## Human Gene Expression Analysis
+
+For the second part of my project, I used a human dataset (GSE209609) containing gene expression measurements collected during wound healing. I chose this dataset because it allows me to compare how the selected genes behave during tissue repair in humans and jellyfish.
+
+### Importing Human Data
+
+I imported the human dataset and extracted the gene expression table needed for my analysis.
+
+```{r import_human, include=FALSE}
+human_file <- readLines(gzfile("human_expression.txt.gz"))
+
+start <- grep("!series_matrix_table_begin", human_file)
+end <- grep("!series_matrix_table_end", human_file)
+
+human <- read_tsv(
+  I(human_file[(start + 1):(end - 1)])
+)
+```
+
+### Selecting Human Genes
+
+To make the comparison between humans and jellyfish possible, I selected the same four candidate genes from the human dataset using their gene identifiers.
+
+```{r human_genes, include=FALSE}
+human_genes <- human %>%
+  mutate(ID_REF = str_remove(ID_REF, "_at$")) %>%
+  filter(ID_REF %in% c("ENSG00000128513",
+                      "ENSG00000101187",
+                      "ENSG00000073050",
+                      "ENSG00000104884")) %>%
+  mutate(Gene = recode(ID_REF,
+    "ENSG00000128513" = "POT1",
+    "ENSG00000101187" = "RTEL1",
+    "ENSG00000073050" = "XRCC1",
+    "ENSG00000104884" = "ERCC2"))
+```
+
+### Identifying Skin Samples
+
+Since the human dataset contains samples from both skin and palate tissue, I selected only the skin samples to narrow down my research
+
+```{r human_samples, include=FALSE}
+sample_titles <- grep("!Sample_title", human_file, value = TRUE)
+sample_titles <- str_split_1(sample_titles, "\t")
+sample_titles <- str_remove_all(sample_titles, '"')
+
+human_samples <- tibble(
+  Sample = names(human)[-1],
+  Title = sample_titles[-1]
+)
+```
+
+### Restructuring Human Data
+
+As was done with the jellyfish dataset, I converted the human dataset into a long format to make it easier to analyze.
+
+```{r human_long, include=FALSE}
+human_long <- human_genes %>%
+  pivot_longer(
+    cols = starts_with("GSM"),
+    names_to = "Sample",
+    values_to = "Expression"
+  ) %>%
+  left_join(human_samples, by = "Sample") %>%
+  filter(str_detect(Title, "^Skin"))
+```
+
+### Extracting Sampling Times
+
+I converted the sampling times into hours to make the comparison between humans and jellyfish easier.
+```{r human_time, include=FALSE}
+human_long <- human_long %>%
+  mutate(Time = case_when(
+    str_detect(Title, "0hours") ~ 0,
+    str_detect(Title, "6hours") ~ 6,
+    str_detect(Title, "Day1") ~ 24,
+    str_detect(Title, "Day3") ~ 72,
+    str_detect(Title, "Day7") ~ 168
+  ))
+```
+
+### Visualizing Human Gene Expression
+
+To better understand how gene expression changes during human skin wound healing, I created a graph showing the expression levels of each selected gene over time. The x-axis represents the number of hours after injury, while the y-axis represents gene expression on a log2 scale. The points represent individual measurements, and the blue lines represent the average gene expression at each sampling time.
+```{r human_plot, echo=FALSE, fig.width=10, fig.height=8}
+ggplot(human_long, aes(x = Time, y = Expression)) +
+  geom_point(alpha = 0.5) +
+  stat_summary(fun = mean, geom = "line",
+               color = "steelblue") +
+  facet_wrap(~Gene, scales = "free", ncol = 2) +
+  scale_x_continuous(breaks = c(0, 6, 24, 72, 168)) +
+  labs(
+    title = "Gene Expression During Human Skin Wound Healing",
+    subtitle = "Points represent individual samples; lines represent mean expression",
+    x = "Time After Tissue Injury (Hours)",
+    y = "Gene Expression (Log2 Scale)"
+  ) +
+  theme_bw() +
+  theme(panel.spacing = unit(2, "cm"))
+```
+
+## Comparing Human and Jellyfish Gene Expression
+
+Since the two datasets use different scales to measure gene expression, I normalized the expression values relative to their starting values. I also focused on the three sampling times shared by both datasets: 0, 6, and 24 hours.
+
+```{r comparison, echo=FALSE, fig.width=9, fig.height=6}
+jellyfish_compare <- aging_long %>%
+  filter(Time %in% c(0, 6, 24)) %>%
+  group_by(Gene, Gene_ID, Time) %>%
+  summarise(Expression = mean(TPM)) %>%
+  mutate(Change = log2((Expression + 1) /
+                       (Expression[Time == 0] + 1)),
+         Species = "Jellyfish")
+
+human_compare <- human_long %>%
+  filter(Time %in% c(0, 6, 24)) %>%
+  group_by(Gene, Time) %>%
+  summarise(Expression = mean(Expression)) %>%
+  mutate(Change = Expression - Expression[Time == 0],
+         Species = "Human",
+         Gene_ID = Gene)
+
+comparison <- bind_rows(jellyfish_compare, human_compare)
+
+ggplot(comparison, aes(Time, Change, color = Species,
+                       group = Gene_ID)) +
+  geom_line() +
+  geom_point() +
+  facet_wrap(~ Gene) +
+  labs(title = "Human vs. Jellyfish Gene Expression",
+       x = "Time (hours)",
+       y = "Log2 Change from Baseline") +
+  theme_bw()
+```
+
+### New Skill learned: Baseline Normalization
+
+For this project, I learned how to use baseline normalization to compare datasets measured on different scales. I used the expression levels at zero hours as the starting point for each gene. Positive values represent an increase in expression, negative values represent a decrease, and zero represents no change from the starting value.
+
+### Comparative Results
+
+The comparison showed that the selected genes behaved differently in humans and jellyfish. ERCC2 and POT1 showed an increase in expression at six hours in jellyfish, while RTEL1 increased in humans but decreased in jellyfish. XRCC1 showed an initial decrease in both species. These findings suggest that the selected genes may be regulated differently during tissue repair in humans and jellyfish.
+
+## Relationship to Human Aging
+
+Although my interest in this topic came from the immortal jellyfish's ability to reverse its life cycle, the available dataset focused on tissue regeneration. Since DNA repair and telomere maintenance are also associated with human aging, I wanted to explore whether these processes differ during tissue repair in humans and jellyfish. While this project does not directly examine aging, the findings could provide a starting point for future research on human regeneration and aging.
+
+### Limitations
+
+One limitation of this project is that the two datasets were collected under different experimental conditions and used different methods to measure gene expression. Although baseline normalization made the comparison easier, these differences may still affect the results. Additionally, the selected jellyfish genes were identified based on their protein descriptions, and their exact relationship to the human genes was not confirmed.
+
+## Conclusion
+
+Overall, I was able to identify some differences in how genes involved in DNA repair and telomere maintenance are expressed during tissue repair in humans and jellyfish. Although the changes in jellyfish gene expression were not statistically significant after adjusting for multiple testing, I believe that further research into these differences could help us better understand the regenerative abilities of the immortal jellyfish and their potential relevance to human aging.
+
+## References
+
+DNA Research. (2023). Immortal jellyfish gene expression dataset, Supplementary Table S9.
+https://doi.org/10.1093/dnares/dsac047
+
+López-Otín, C., et al. (2023). Hallmarks of aging: An expanding universe. Cell, 186(2), 243–278.
+https://doi.org/10.1016/j.cell.2022.11.001
+
+NCBI Gene Expression Omnibus. (n.d.). Human wound healing gene expression dataset (GSE209609).
+https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE209609
+
+OpenAI. (2026). ChatGPT [Large language model].
+https://chatgpt.com/
+
+Pascual-Torner, M., et al. (2022). Comparative genomics of mortal and immortal cnidarians unveils novel keys behind rejuvenation. Proceedings of the National Academy of Sciences.
+https://doi.org/10.1073/pnas.2118763119
+
+R Documentation. (n.d.). Adjust p-values for multiple comparisons.
+https://search.r-project.org/R/refmans/stats/help/p.adjust.html
+
+R Documentation. (n.d.). Kruskal-Wallis rank sum test.
+https://search.r-project.org/R/refmans/stats/html/kruskal.test.html
